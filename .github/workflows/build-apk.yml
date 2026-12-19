@@ -1,0 +1,141 @@
+name: Compilar APK Android
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+  workflow_call:
+
+jobs:
+  build-apk:
+    name: Build Android Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package.json', 'capacitor.config.*') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Configure Capacitor & Android platform
+        shell: bash
+        run: |
+          set -e
+
+          # Detect web build output directory
+          WEB_DIR=""
+          for dir in dist build out www .output/public; do
+            if [ -d "$dir" ]; then
+              WEB_DIR="$dir"
+              break
+            fi
+          done
+          if [ -z "$WEB_DIR" ]; then
+            echo "No build output directory (dist/build/out/www) found."
+            exit 1
+          fi
+          echo "Detected webDir: $WEB_DIR"
+
+          # Install Capacitor packages on the runner if the repo doesn't include them
+          if ! node -e "require.resolve('@capacitor/cli'); require.resolve('@capacitor/android'); require.resolve('@capacitor/core')" 2>/dev/null; then
+            npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          fi
+
+          # Generate a default capacitor.config.json if the repo doesn't have one
+          if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ] && [ ! -f capacitor.config.js ]; then
+            REPO_SLUG="${GITHUB_REPOSITORY##*/}"
+            CLEAN_ID=$(echo "$REPO_SLUG" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]//g')
+            [ -z "$CLEAN_ID" ] && CLEAN_ID="webapp"
+            APP_NAME=$(REPO_SLUG="$REPO_SLUG" node -e "
+              const fs = require('fs');
+              const pkg = fs.existsSync('package.json') ? JSON.parse(fs.readFileSync('package.json', 'utf8')) : {};
+              const raw = (pkg.name && pkg.name !== 'react-example') ? pkg.name : process.env.REPO_SLUG;
+              console.log(raw.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()));
+            ")
+            cat > capacitor.config.json <<EOF
+          {
+            "appId": "com.app.${CLEAN_ID}",
+            "appName": "${APP_NAME}",
+            "webDir": "${WEB_DIR}",
+            "server": {
+              "androidScheme": "https"
+            }
+          }
+          EOF
+            echo "Generated default capacitor.config.json for ${APP_NAME} (com.app.${CLEAN_ID})"
+          fi
+
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+
+          # Generate launcher icons automatically if a standard icon PNG exists
+          ICON_SRC=""
+          for candidate in assets/icon.png public/pwa-512x512.png public/icon-512x512.png public/icon.png public/apple-touch-icon.png; do
+            if [ -f "$candidate" ]; then
+              ICON_SRC="$candidate"
+              break
+            fi
+          done
+
+          if [ -n "$ICON_SRC" ]; then
+            CREATED_ASSETS=0
+            if [ ! -d assets ]; then
+              mkdir -p assets
+              CREATED_ASSETS=1
+            fi
+            if [ ! -f assets/icon.png ]; then
+              cp "$ICON_SRC" assets/icon.png
+            fi
+            npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0B1226' || true
+            if [ "$CREATED_ASSETS" -eq 1 ]; then
+              rm -rf assets
+            fi
+          fi
+
+          npx cap sync android
+
+      - name: Build Android Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.repository.name }}-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30

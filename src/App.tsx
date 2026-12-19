@@ -9,7 +9,6 @@ import {
   Settings,
   WifiOff,
 } from 'lucide-react';
-import type { User } from 'firebase/auth';
 import { BrainstormMapView } from './components/BrainstormMapView';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { ProjectsModal } from './components/ProjectsModal';
@@ -29,20 +28,6 @@ import {
 } from './services/localFolderSync';
 import { triggerAndroidQuickNoteNotification } from './services/androidQuickAccess';
 import {
-  clearInMemoryAccessToken,
-  getInMemoryAccessToken,
-  initGoogleAuth,
-  signInWithGoogleDrive,
-  signOutGoogleDrive,
-} from './services/googleAuth';
-import {
-  deleteGoogleDoc,
-  DriveAuthError,
-  ensureSinapsisFolder,
-  listSinapsisDocs,
-  upsertGoogleDoc,
-} from './services/googleDrive';
-import {
   createBlankProject,
   createId,
   exportLocalBackup,
@@ -57,7 +42,6 @@ import type {
   AppSettings,
   Category,
   ConfirmationState,
-  DriveDocItem,
   Note,
   NoteLink,
   Project,
@@ -97,17 +81,9 @@ export default function App() {
   const [localSaving, setLocalSaving] = useState(false);
   const localDirtyRef = useRef(false);
 
-  // Google Drive Auth state (token kept strictly in memory inside googleAuth.ts)
-  const [driveUser, setDriveUser] = useState<User | null>(null);
-  const [isSigningIn, setIsSigningIn] = useState(false);
-  const [driveAuthNotice, setDriveAuthNotice] = useState<string | null>(null);
-  const [isSyncingAll, setIsSyncingAll] = useState(false);
-  const [driveDocs, setDriveDocs] = useState<DriveDocItem[]>([]);
-
   const isOnline = useOnlineStatus();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
 
-  const autoSyncTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const latestStateRef = useRef({ projects, activeProjectId });
   latestStateRef.current = { projects, activeProjectId };
@@ -238,20 +214,6 @@ export default function App() {
     };
   }, []);
 
-  // Initialize Google Auth state listener
-  useEffect(() => {
-    return initGoogleAuth(
-      (user) => {
-        setDriveUser(user);
-        setDriveAuthNotice(null);
-      },
-      () => {
-        setDriveUser(null);
-        setDriveDocs([]);
-      }
-    );
-  }, []);
-
   // Exit Focus Mode on Escape
   useEffect(() => {
     if (!isFocusMode) return;
@@ -262,14 +224,6 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [isFocusMode]);
 
-  const handleDriveAuthExpired = useCallback(() => {
-    clearInMemoryAccessToken();
-    setDriveUser(null);
-    setDriveDocs([]);
-    setDriveAuthNotice('Tu sesión de Google Drive venció. Vuelve a iniciar sesión.');
-    showToast('Vuelve a conectar Google Drive para sincronizar.');
-  }, [showToast]);
-
   const getRelatedNotesFor = useCallback(
     (project: Project, noteId: string): Note[] => {
       const relatedIds = project.links
@@ -278,80 +232,6 @@ export default function App() {
       return project.notes.filter((n) => relatedIds.includes(n.id));
     },
     []
-  );
-
-  const performSyncNote = useCallback(
-    async (projectId: string, note: Note, silent = false) => {
-      const token = getInMemoryAccessToken();
-      if (!token) {
-        if (!silent) {
-          setSettingsOpen(true);
-          showToast('Conecta Google Drive en Configuración para sincronizar.');
-        }
-        return;
-      }
-
-      updateProjectById(projectId, (p) => ({
-        ...p,
-        notes: p.notes.map((n) => (n.id === note.id ? { ...n, syncState: 'syncing' } : n)),
-      }));
-
-      try {
-        const folderId = await ensureSinapsisFolder(token, settings.driveFolderId);
-        if (folderId !== settings.driveFolderId) {
-          setSettings((prev) => ({ ...prev, driveFolderId: folderId }));
-        }
-        const targetProj =
-          latestStateRef.current.projects.find((p) => p.id === projectId) || activeProject;
-        const category = targetProj.categories.find((c) => c.id === note.categoryId);
-        const related = getRelatedNotesFor(targetProj, note.id);
-        const result = await upsertGoogleDoc(token, note, category, related, folderId);
-
-        updateProjectById(projectId, (p) => ({
-          ...p,
-          notes: p.notes.map((n) =>
-            n.id === note.id
-              ? {
-                  ...n,
-                  driveFileId: result.fileId,
-                  driveWebUrl: result.webViewLink,
-                  driveSyncedAt: result.syncedAt,
-                  syncState: 'synced',
-                }
-              : n
-          ),
-        }));
-        if (!silent) showToast('Guardado en Documentos de Google Drive.');
-      } catch (err) {
-        if (err instanceof DriveAuthError) {
-          handleDriveAuthExpired();
-          return;
-        }
-        updateProjectById(projectId, (p) => ({
-          ...p,
-          notes: p.notes.map((n) => (n.id === note.id ? { ...n, syncState: 'error' } : n)),
-        }));
-        if (!silent) showToast('No se pudo sincronizar con Google Drive.');
-      }
-    },
-    [activeProject, getRelatedNotesFor, handleDriveAuthExpired, settings.driveFolderId, showToast, updateProjectById]
-  );
-
-  const scheduleAutoSync = useCallback(
-    (projectId: string, noteId: string) => {
-      if (!settings.autoSyncDrive || !settings.driveAutoSyncConfirmed) return;
-      if (!getInMemoryAccessToken()) return;
-
-      if (autoSyncTimerRef.current) window.clearTimeout(autoSyncTimerRef.current);
-      autoSyncTimerRef.current = window.setTimeout(() => {
-        const proj = latestStateRef.current.projects.find((p) => p.id === projectId);
-        const target = proj?.notes.find((n) => n.id === noteId);
-        if (proj && target) {
-          void performSyncNote(proj.id, target, true);
-        }
-      }, 2800);
-    },
-    [performSyncNote, settings.autoSyncDrive, settings.driveAutoSyncConfirmed]
   );
 
   const handleUpdateSettings = (patch: Partial<AppSettings>) => {
@@ -404,160 +284,6 @@ export default function App() {
     setLocalLastSavedAt(null);
     setSettings((prev) => ({ ...prev, localAutoSaveEnabled: false }));
     showToast('Carpeta local desvinculada.');
-  };
-
-  const handleToggleAutoSync = (nextEnabled: boolean) => {
-    if (!nextEnabled) {
-      setSettings((prev) => ({ ...prev, autoSyncDrive: false }));
-      return;
-    }
-    if (settings.driveAutoSyncConfirmed) {
-      setSettings((prev) => ({ ...prev, autoSyncDrive: true }));
-      return;
-    }
-    setConfirmDialog({
-      title: '¿Activar guardado automático en Google Drive?',
-      message:
-        'Al activarlo, Sinapsis creará y actualizará automáticamente los documentos que edites dentro de tu carpeta Sinapsis en Google Drive.',
-      confirmLabel: 'Activar sincronización',
-      onConfirm: () => {
-        setSettings((prev) => ({
-          ...prev,
-          autoSyncDrive: true,
-          driveAutoSyncConfirmed: true,
-        }));
-        showToast('Sincronización automática con Google Drive activada.');
-      },
-    });
-  };
-
-  const handleConnectDrive = async () => {
-    setIsSigningIn(true);
-    setDriveAuthNotice(null);
-    try {
-      const { user } = await signInWithGoogleDrive();
-      setDriveUser(user);
-      showToast('Google Drive conectado correctamente.');
-    } catch {
-      setDriveAuthNotice('No se pudo conectar. Permite ventanas emergentes e inténtalo de nuevo.');
-    } finally {
-      setIsSigningIn(false);
-    }
-  };
-
-  const handleDisconnectDrive = async () => {
-    await signOutGoogleDrive();
-    setDriveUser(null);
-    setDriveDocs([]);
-    setSettings((prev) => ({ ...prev, autoSyncDrive: false }));
-    showToast('Google Drive desconectado.');
-  };
-
-  const handleSyncNoteWithConfirm = (note: Note) => {
-    if (!driveUser || !getInMemoryAccessToken()) {
-      setSettingsOpen(true);
-      showToast('Conecta tu cuenta de Google en Configuración.');
-      return;
-    }
-
-    if (note.driveFileId) {
-      setConfirmDialog({
-        title: `¿Actualizar "${note.title || 'Sin título'}" en Google Drive?`,
-        message: 'Se reemplazará el contenido del documento vinculado en tu carpeta Sinapsis de Google Drive.',
-        confirmLabel: 'Actualizar documento',
-        onConfirm: async () => {
-          await performSyncNote(activeProject.id, note, false);
-        },
-      });
-    } else {
-      void performSyncNote(activeProject.id, note, false);
-    }
-  };
-
-  const handleSyncAllToDrive = () => {
-    const token = getInMemoryAccessToken();
-    if (!token) {
-      handleDriveAuthExpired();
-      return;
-    }
-    setConfirmDialog({
-      title: `¿Sincronizar "${activeProject.name}" con Google Drive?`,
-      message: `Se crearán o actualizarán ${notes.length} documento(s) de este proyecto en tu carpeta Sinapsis de Google Drive.`,
-      confirmLabel: 'Sincronizar ahora',
-      onConfirm: async () => {
-        setIsSyncingAll(true);
-        try {
-          for (const note of notes) {
-            await performSyncNote(activeProject.id, note, true);
-          }
-          showToast('Notas del proyecto sincronizadas con Google Drive.');
-        } finally {
-          setIsSyncingAll(false);
-        }
-      },
-    });
-  };
-
-  const handleLoadDriveDocs = async () => {
-    const token = getInMemoryAccessToken();
-    if (!token) {
-      handleDriveAuthExpired();
-      return;
-    }
-    try {
-      const folderId = await ensureSinapsisFolder(token, settings.driveFolderId);
-      if (folderId !== settings.driveFolderId) {
-        setSettings((prev) => ({ ...prev, driveFolderId: folderId }));
-      }
-      const docs = await listSinapsisDocs(token, folderId);
-      setDriveDocs(docs);
-      if (docs.length === 0) {
-        showToast('La carpeta Sinapsis en Drive aún no tiene documentos.');
-      }
-    } catch (err) {
-      if (err instanceof DriveAuthError) {
-        handleDriveAuthExpired();
-      } else {
-        showToast('No se pudieron cargar los documentos de Drive.');
-      }
-    }
-  };
-
-  const handleDeleteDriveDoc = (doc: DriveDocItem) => {
-    const token = getInMemoryAccessToken();
-    if (!token) {
-      handleDriveAuthExpired();
-      return;
-    }
-    setConfirmDialog({
-      title: `¿Eliminar "${doc.name}" de Google Drive?`,
-      message: 'Esta acción eliminará el documento en tu Google Drive. Tu copia local en Sinapsis se conservará.',
-      confirmLabel: 'Eliminar de Drive',
-      destructive: true,
-      onConfirm: async () => {
-        try {
-          await deleteGoogleDoc(token, doc.id);
-          setDriveDocs((prev) => prev.filter((d) => d.id !== doc.id));
-          setProjects((prev) =>
-            prev.map((proj) => ({
-              ...proj,
-              notes: proj.notes.map((n) =>
-                n.driveFileId === doc.id
-                  ? { ...n, driveFileId: undefined, driveWebUrl: undefined, driveSyncedAt: undefined, syncState: 'local' }
-                  : n
-              ),
-            }))
-          );
-          showToast('Documento eliminado de Google Drive.');
-        } catch (err) {
-          if (err instanceof DriveAuthError) {
-            handleDriveAuthExpired();
-          } else {
-            showToast('No se pudo eliminar el documento de Drive.');
-          }
-        }
-      },
-    });
   };
 
   // Project / Map Isolation Handlers
@@ -630,7 +356,6 @@ export default function App() {
       updatedAt: now,
       x: Math.round(400 + Math.cos(angle) * 200),
       y: Math.round(250 + Math.sin(angle) * 140),
-      syncState: 'local',
     };
     updateActiveProject((p) => ({
       ...p,
@@ -659,7 +384,6 @@ export default function App() {
       updatedAt: now,
       x: Math.round(420 + Math.cos(angle) * 240),
       y: Math.round(260 + Math.sin(angle) * 160),
-      syncState: 'local',
     };
     updateActiveProject((p) => ({
       ...p,
@@ -686,7 +410,6 @@ export default function App() {
       updatedAt: now,
       x: Math.max(20, Math.round(x)),
       y: Math.max(20, Math.round(y)),
-      syncState: 'local',
     };
     updateActiveProject((p) => ({
       ...p,
@@ -703,9 +426,6 @@ export default function App() {
       notes: p.notes.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: now } : n)),
       updatedAt: now,
     }));
-    if ('title' in patch || 'content' in patch || 'categoryId' in patch) {
-      scheduleAutoSync(projId, id);
-    }
   };
 
   const handleMoveNote = (id: string, x: number, y: number) => {
@@ -968,7 +688,6 @@ export default function App() {
             settings={settings}
             activeNoteId={activeNoteId}
             isFocusMode={isFocusMode}
-            isDriveConnected={Boolean(driveUser && getInMemoryAccessToken())}
             onSelectNote={(id) => setActiveNoteId(id)}
             onCreateNote={handleCreateNote}
             onUpdateNote={handleUpdateNote}
@@ -980,7 +699,6 @@ export default function App() {
               handleUpdateSettings({ spellCheck: !settings.spellCheck })
             }
             onExportWord={handleExportWord}
-            onSyncNoteToDrive={handleSyncNoteWithConfirm}
             onOpenMap={() => setView('map')}
           />
         )}
@@ -1094,22 +812,11 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         settings={settings}
         categories={categories}
-        driveUser={driveUser}
-        driveAuthNotice={driveAuthNotice}
-        isSigningIn={isSigningIn}
-        isSyncingAll={isSyncingAll}
-        driveDocs={driveDocs}
-        onLoadDriveDocs={handleLoadDriveDocs}
         isInstallable={isInstallable}
         isInstalled={isInstalled}
         isIOS={isIOS}
         onInstallPWA={install}
         onUpdateSettings={handleUpdateSettings}
-        onToggleAutoSync={handleToggleAutoSync}
-        onConnectDrive={handleConnectDrive}
-        onDisconnectDrive={handleDisconnectDrive}
-        onSyncAllToDrive={handleSyncAllToDrive}
-        onDeleteDriveDoc={handleDeleteDriveDoc}
         onAddCategory={handleAddCategory}
         onUpdateCategory={handleUpdateCategory}
         onDeleteCategory={handleDeleteCategory}

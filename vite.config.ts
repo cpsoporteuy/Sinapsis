@@ -18,7 +18,7 @@ export default defineConfig(() => {
           id: '/',
           name: 'Sinapsis — Escritura e Ideas',
           short_name: 'Sinapsis',
-          description: 'Escritura sin distracciones, notas rápidas, mapa de ideas, exportación a Word y sincronización con Google Drive.',
+          description: 'Escritura sin distracciones, notas rápidas, mapa de ideas, guardado local y exportación a Word.',
           theme_color: '#0B1226',
           background_color: '#F8F9FA',
           display: 'standalone',

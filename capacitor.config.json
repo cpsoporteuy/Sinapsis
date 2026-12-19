@@ -1,0 +1,8 @@
+{
+  "appId": "com.sinapsis.app",
+  "appName": "Sinapsis",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

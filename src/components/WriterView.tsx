@@ -1,9 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
-  Cloud,
-  CloudUpload,
-  ExternalLink,
   FileDown,
   Heading2,
   Link2,
@@ -28,7 +25,6 @@ interface WriterViewProps {
   settings: AppSettings;
   activeNoteId: string | null;
   isFocusMode: boolean;
-  isDriveConnected: boolean;
   onSelectNote: (id: string) => void;
   onCreateNote: (kind?: 'document' | 'idea', categoryId?: string) => void;
   onUpdateNote: (id: string, patch: Partial<Note>) => void;
@@ -38,7 +34,6 @@ interface WriterViewProps {
   onToggleFocus: () => void;
   onToggleSpellCheck: () => void;
   onExportWord: (note: Note) => void;
-  onSyncNoteToDrive: (note: Note) => void;
   onOpenMap: () => void;
 }
 
@@ -64,7 +59,6 @@ export const WriterView: React.FC<WriterViewProps> = ({
   settings,
   activeNoteId,
   isFocusMode,
-  isDriveConnected,
   onSelectNote,
   onCreateNote,
   onUpdateNote,
@@ -74,7 +68,6 @@ export const WriterView: React.FC<WriterViewProps> = ({
   onToggleFocus,
   onToggleSpellCheck,
   onExportWord,
-  onSyncNoteToDrive,
   onOpenMap,
 }) => {
   const [search, setSearch] = useState('');
@@ -364,12 +357,6 @@ export const WriterView: React.FC<WriterViewProps> = ({
                           </>
                         )}
                         <span className="whitespace-nowrap">{formatRelativeDate(note.updatedAt)}</span>
-                        {note.driveFileId && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="whitespace-nowrap text-[var(--accent)]">Drive</span>
-                          </>
-                        )}
                       </div>
                     </button>
                   </li>
@@ -436,7 +423,7 @@ export const WriterView: React.FC<WriterViewProps> = ({
                     <span className="hidden sm:inline">Foco</span>
                   </button>
 
-                  {/* Compact options menu housing formatting, spellcheck, Word, Drive, pin, delete */}
+                  {/* Compact options menu housing formatting, spellcheck, Word, pin, delete */}
                   <div className="relative" ref={menuRef}>
                     <button
                       type="button"
@@ -531,28 +518,6 @@ export const WriterView: React.FC<WriterViewProps> = ({
                           <span>Exportar a Word (.docx)</span>
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSyncNoteToDrive(activeNote);
-                            setMenuOpen(false);
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
-                        >
-                          {activeNote.syncState === 'syncing' ? (
-                            <CloudUpload className="h-4 w-4 text-[var(--accent)]" />
-                          ) : (
-                            <Cloud className={`h-4 w-4 ${activeNote.driveFileId ? 'text-[var(--accent)]' : ''}`} />
-                          )}
-                          <span>
-                            {!isDriveConnected
-                              ? 'Conectar Google Drive'
-                              : activeNote.driveFileId
-                              ? 'Actualizar en Google Drive'
-                              : 'Guardar en Google Drive'}
-                          </span>
-                        </button>
-
                         <div className="my-1 border-t border-[var(--line)]" />
 
                         <button
@@ -602,21 +567,6 @@ export const WriterView: React.FC<WriterViewProps> = ({
                     <span>{wordCount} palabras</span>
                     <span aria-hidden="true">·</span>
                     <span>{readMinutes} min lectura</span>
-                  </>
-                )}
-
-                {activeNote.driveWebUrl && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <a
-                      href={activeNote.driveWebUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline"
-                    >
-                      <span>Google Docs</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
                   </>
                 )}
               </div>

@@ -8,8 +8,6 @@ export type WorkspaceView = 'write' | 'ideas' | 'map';
 
 export type NoteKind = 'document' | 'idea';
 
-export type SyncState = 'local' | 'pending' | 'syncing' | 'synced' | 'error';
-
 export interface Category {
   id: string;
   name: string;
@@ -28,11 +26,6 @@ export interface Note {
   // Position on the brainstorm synapse canvas
   x: number;
   y: number;
-  // Real Google Drive document linkage (undefined until actually synced)
-  driveFileId?: string;
-  driveWebUrl?: string;
-  driveSyncedAt?: number;
-  syncState?: SyncState;
 }
 
 export interface NoteLink {
@@ -60,9 +53,6 @@ export interface AppSettings {
   fontSize: WritingFontSize;
   spellCheck: boolean;
   spellLang: string;
-  autoSyncDrive: boolean;
-  driveAutoSyncConfirmed: boolean;
-  driveFolderId?: string;
   localAutoSaveEnabled: boolean;
   localAutoSaveIntervalSec: number;
   showWordCount: boolean;
@@ -74,11 +64,4 @@ export interface ConfirmationState {
   confirmLabel: string;
   destructive?: boolean;
   onConfirm: () => void | Promise<void>;
-}
-
-export interface DriveDocItem {
-  id: string;
-  name: string;
-  modifiedTime?: string;
-  webViewLink?: string;
 }

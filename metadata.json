@@ -1,6 +1,6 @@
 {
   "name": "Sinapsis",
-  "description": "Espacio limpio de escritura, notas rápidas, lluvia de ideas conectadas, modo foco sin distracciones, exportación a Word y sincronización con Documentos de Google Drive.",
+  "description": "Espacio limpio de escritura, notas rápidas, lluvia de ideas conectadas, modo foco sin distracciones, guardado local y exportación a Word.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -81,59 +81,6 @@
   background-size: 28px 28px;
 }
 
-/* Official Google Sign-In button style */
-.gsi-material-button {
-  -webkit-user-select: none;
-  user-select: none;
-  background-color: #ffffff;
-  background-image: none;
-  border: 1px solid #d0d5dd;
-  border-radius: 8px;
-  color: #1f1f1f;
-  cursor: pointer;
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-  font-size: 13px;
-  font-weight: 500;
-  height: 40px;
-  letter-spacing: 0.01em;
-  outline: none;
-  overflow: hidden;
-  padding: 0 14px;
-  position: relative;
-  text-align: center;
-  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  white-space: nowrap;
-}
-
-.gsi-material-button:hover:not(:disabled) {
-  background-color: #f8faff;
-  border-color: #b4bed0;
-}
-
-.gsi-material-button:focus-visible {
-  box-shadow: 0 0 0 3px rgba(37, 78, 219, 0.25);
-}
-
-.gsi-material-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.dark .gsi-material-button {
-  background-color: #1f242c;
-  border-color: #3a414f;
-  color: #f1f3f5;
-}
-
-.dark .gsi-material-button:hover:not(:disabled) {
-  background-color: #272d37;
-  border-color: #4f586b;
-}
-
 /* Subtle custom scrollbars */
 ::-webkit-scrollbar {
   width: 7px;

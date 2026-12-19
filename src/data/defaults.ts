@@ -26,8 +26,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   fontSize: 'md',
   spellCheck: false,
   spellLang: 'es',
-  autoSyncDrive: false,
-  driveAutoSyncConfirmed: false,
   localAutoSaveEnabled: false,
   localAutoSaveIntervalSec: 30,
   showWordCount: true,
@@ -35,7 +33,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 const now = Date.now();
 
-// Local-only starter notes (never marked as synced with Google Drive)
 export const STARTER_NOTES: Note[] = [
   {
     id: 'note-welcome',
@@ -47,7 +44,7 @@ export const STARTER_NOTES: Note[] = [
 - Escribe sin distracciones activando el modo Foco desde la barra superior o presionando Escape para volver.
 - Anota pensamientos breves en Ideas rápidas antes de que se escapen y conviértelos en documentos cuando crezcan.
 - Abre el Mapa mental para arrastrar tus notas y trazar sinapsis entre ideas relacionadas.
-- Desde el pequeño engranaje puedes cambiar el fondo (Claro, Papel cálido u Oscuro), elegir tu tipografía, activar el corrector ortográfico cuando lo necesites y configurar la sincronización con Documentos de Google Drive.
+- Desde el pequeño engranaje puedes cambiar el fondo (Claro, Papel cálido u Oscuro), elegir tu tipografía, activar el corrector ortográfico cuando lo necesites y configurar el guardado automático en una carpeta local.
 
 Cuando termines un texto, puedes exportarlo directamente a un archivo Word (.docx) listo para compartir.`,
     kind: 'document',
@@ -57,7 +54,6 @@ Cuando termines un texto, puedes exportarlo directamente a un archivo Word (.doc
     updatedAt: now - 3600 * 1000 * 2,
     x: 420,
     y: 220,
-    syncState: 'local',
   },
   {
     id: 'note-idea-1',
@@ -69,7 +65,6 @@ Cuando termines un texto, puedes exportarlo directamente a un archivo Word (.doc
     updatedAt: now - 3600 * 1000 * 3,
     x: 160,
     y: 120,
-    syncState: 'local',
   },
   {
     id: 'note-idea-2',
@@ -81,7 +76,6 @@ Cuando termines un texto, puedes exportarlo directamente a un archivo Word (.doc
     updatedAt: now - 3600 * 1000 * 1,
     x: 700,
     y: 130,
-    syncState: 'local',
   },
   {
     id: 'note-idea-3',
@@ -93,7 +87,6 @@ Cuando termines un texto, puedes exportarlo directamente a un archivo Word (.doc
     updatedAt: now - 3600 * 1000 * 1,
     x: 430,
     y: 430,
-    syncState: 'local',
   },
 ];
 
