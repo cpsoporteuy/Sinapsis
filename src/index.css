@@ -1,0 +1,164 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --canvas: #f7f8fa;
+  --surface: #ffffff;
+  --surface-muted: #f0f2f5;
+  --ink: #171a1f;
+  --ink-secondary: #4e5663;
+  --ink-muted: #6f7785;
+  --line: #e4e7ec;
+  --line-strong: #d0d5dd;
+  --accent: #254edb;
+  --accent-hover: #1d40b8;
+  --accent-soft: #eef2ff;
+  --spark: #d97706;
+  --canvas-dot: #dde1e7;
+}
+
+:root[data-theme="paper"] {
+  --canvas: #f4efe6;
+  --surface: #fcfaf5;
+  --surface-muted: #ebe4d8;
+  --ink: #241f18;
+  --ink-secondary: #585043;
+  --ink-muted: #766d5e;
+  --line: #e2d9c9;
+  --line-strong: #cfc4b0;
+  --accent: #2247c2;
+  --accent-hover: #1a39a0;
+  --accent-soft: #eaeefb;
+  --spark: #b45309;
+  --canvas-dot: #d6ccba;
+}
+
+.dark {
+  --canvas: #111317;
+  --surface: #181b21;
+  --surface-muted: #21252d;
+  --ink: #f1f3f5;
+  --ink-secondary: #c0c6d0;
+  --ink-muted: #8b93a1;
+  --line: #272c36;
+  --line-strong: #373d4a;
+  --accent: #5b7cfa;
+  --accent-hover: #718eff;
+  --accent-soft: rgba(91, 124, 250, 0.14);
+  --spark: #fbbf24;
+  --canvas-dot: #262b35;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--canvas);
+    color: var(--ink);
+  }
+
+  .font-writing-lora {
+    font-family: 'Lora', Georgia, serif;
+  }
+
+  .font-writing-source {
+    font-family: 'Source Serif 4', Georgia, serif;
+  }
+
+  .font-writing-sans {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+
+  .font-writing-mono {
+    font-family: 'IBM Plex Mono', monospace;
+  }
+}
+
+.brainstorm-grid {
+  background-image: radial-gradient(circle, var(--canvas-dot) 1.15px, transparent 1.15px);
+  background-size: 28px 28px;
+}
+
+/* Official Google Sign-In button style */
+.gsi-material-button {
+  -webkit-user-select: none;
+  user-select: none;
+  background-color: #ffffff;
+  background-image: none;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  color: #1f1f1f;
+  cursor: pointer;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  height: 40px;
+  letter-spacing: 0.01em;
+  outline: none;
+  overflow: hidden;
+  padding: 0 14px;
+  position: relative;
+  text-align: center;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.gsi-material-button:hover:not(:disabled) {
+  background-color: #f8faff;
+  border-color: #b4bed0;
+}
+
+.gsi-material-button:focus-visible {
+  box-shadow: 0 0 0 3px rgba(37, 78, 219, 0.25);
+}
+
+.gsi-material-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.dark .gsi-material-button {
+  background-color: #1f242c;
+  border-color: #3a414f;
+  color: #f1f3f5;
+}
+
+.dark .gsi-material-button:hover:not(:disabled) {
+  background-color: #272d37;
+  border-color: #4f586b;
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(111, 119, 133, 0.28);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(111, 119, 133, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
