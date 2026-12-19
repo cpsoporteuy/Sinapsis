@@ -20,6 +20,10 @@ let isSigningIn = false;
 // Strictly in-memory token caching (never persisted to localStorage or sessionStorage)
 let cachedAccessToken: string | null = null;
 
+export function initAccountAuth(onAuthChanged: (user: User | null) => void) {
+  return onAuthStateChanged(auth, onAuthChanged);
+}
+
 export function initGoogleAuth(
   onAuthConnected: (user: User, accessToken: string) => void,
   onAuthDisconnected: () => void
