@@ -14,10 +14,22 @@ import { ConfirmDialog } from './components/ConfirmDialog';
 import { ProjectsModal } from './components/ProjectsModal';
 import { QuickIdeasView } from './components/QuickIdeasView';
 import { QuickNoteModal } from './components/QuickNoteModal';
+import { ReferenceDrawer } from './components/ReferenceDrawer';
 import { SettingsModal } from './components/SettingsModal';
 import { SinapsisLogo } from './components/SinapsisLogo';
 import { WriterView } from './components/WriterView';
 import { useOnlineStatus, usePWAInstall } from './hooks/usePWAInstall';
+import { useWordLookupGesture } from './hooks/useWordLookupGesture';
+import {
+  createInitialLookupBundle,
+  fetchLarousse,
+  fetchRae,
+  fetchReferences,
+  fetchWiktionary,
+  mergeSynonymsAndAntonyms,
+  normalizeLookupTerm,
+  type LookupBundle,
+} from './services/referenceLookup';
 import {
   clearFolderHandle,
   isLocalFolderSupported,
@@ -61,6 +73,12 @@ export default function App() {
   const [quickNoteOpen, setQuickNoteOpen] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmationState | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Reference dictionary lookup drawer state (RAE + Larousse + synonyms + citations)
+  const [referenceOpen, setReferenceOpen] = useState(false);
+  const [pendingLookupTerm, setPendingLookupTerm] = useState<string | null>(null);
+  const [lookupBundle, setLookupBundle] = useState<LookupBundle | null>(null);
+  const lookupAbortRef = useRef<AbortController | null>(null);
 
   const activeProject = useMemo(
     () => projects.find((p) => p.id === activeProjectId) || projects[0],
@@ -214,15 +232,145 @@ export default function App() {
     };
   }, []);
 
-  // Exit Focus Mode on Escape
+  // Dismiss mobile soft keyboard cleanly when opening dictionary/reference drawer
+  const dismissMobileKeyboard = useCallback(() => {
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLTextAreaElement ||
+      active instanceof HTMLInputElement ||
+      (active instanceof HTMLElement && active.isContentEditable)
+    ) {
+      active.blur();
+    }
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && !(active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement)) {
+      sel.removeAllRanges();
+    }
+  }, []);
+
+  // Simultaneous lookup across RAE, Larousse (diccionarios.com), Wikcionario, and bibliographic references
+  const runReferenceLookup = useCallback((rawTerm: string) => {
+    const term = normalizeLookupTerm(rawTerm);
+    if (!term) return;
+
+    dismissMobileKeyboard();
+
+    lookupAbortRef.current?.abort();
+    const controller = new AbortController();
+    lookupAbortRef.current = controller;
+    const { signal } = controller;
+
+    setPendingLookupTerm(null);
+    setReferenceOpen(true);
+    setLookupBundle(createInitialLookupBundle(term));
+
+    const updateMerged = (
+      prev: LookupBundle,
+      patch: Partial<Pick<LookupBundle, 'rae' | 'larousse' | 'wiktionary'>>
+    ): LookupBundle => {
+      const nextRae = patch.rae ?? prev.rae;
+      const nextLarousse = patch.larousse ?? prev.larousse;
+      const nextWiktionary = patch.wiktionary ?? prev.wiktionary;
+      const merged = mergeSynonymsAndAntonyms(nextRae, nextLarousse, nextWiktionary);
+      return {
+        ...prev,
+        ...patch,
+        synonyms: merged.synonyms,
+        antonyms: merged.antonyms,
+      };
+    };
+
+    fetchRae(term, signal)
+      .then((rae) => {
+        if (signal.aborted) return;
+        setLookupBundle((prev) => (prev && prev.term === term ? updateMerged(prev, { rae }) : prev));
+      })
+      .catch(() => {});
+
+    fetchLarousse(term, signal)
+      .then((larousse) => {
+        if (signal.aborted) return;
+        setLookupBundle((prev) => (prev && prev.term === term ? updateMerged(prev, { larousse }) : prev));
+      })
+      .catch(() => {});
+
+    fetchWiktionary(term, signal)
+      .then((wiktionary) => {
+        if (signal.aborted) return;
+        setLookupBundle((prev) => (prev && prev.term === term ? updateMerged(prev, { wiktionary }) : prev));
+      })
+      .catch(() => {});
+
+    fetchReferences(term, signal)
+      .then((references) => {
+        if (signal.aborted) return;
+        setLookupBundle((prev) =>
+          prev && prev.term === term
+            ? { ...prev, references, referencesLoading: false }
+            : prev
+        );
+      })
+      .catch(() => {
+        if (signal.aborted) return;
+        setLookupBundle((prev) =>
+          prev && prev.term === term ? { ...prev, referencesLoading: false } : prev
+        );
+      });
+  }, [dismissMobileKeyboard]);
+
+  // Cleanup active dictionary lookup requests on unmount
   useEffect(() => {
-    if (!isFocusMode) return;
+    return () => {
+      lookupAbortRef.current?.abort();
+    };
+  }, []);
+
+  // Selecting a word/phrase reveals the "Información" button (without interrupting editing)
+  useWordLookupGesture({
+    enabled: !settingsOpen && !projectsOpen && !quickNoteOpen && !confirmDialog,
+    onSelectTerm: (term) => {
+      setPendingLookupTerm(term);
+    },
+    onClearSelection: () => {
+      setPendingLookupTerm(null);
+    },
+  });
+
+  // Keyboard shortcut Alt+D to open dictionary & references drawer
+  useEffect(() => {
+    const onShortcut = (e: KeyboardEvent) => {
+      if (e.altKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        const active = document.activeElement;
+        let selected = '';
+        if (active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) {
+          if ((active.selectionEnd ?? 0) > (active.selectionStart ?? 0)) {
+            selected = active.value.slice(active.selectionStart ?? 0, active.selectionEnd ?? 0);
+          }
+        } else {
+          selected = window.getSelection()?.toString() || '';
+        }
+        const cleaned = normalizeLookupTerm(selected);
+        if (cleaned) {
+          runReferenceLookup(cleaned);
+        } else {
+          setReferenceOpen(true);
+        }
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, [runReferenceLookup]);
+
+  // Exit Focus Mode on Escape (unless reference drawer handles Escape first)
+  useEffect(() => {
+    if (!isFocusMode || referenceOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setIsFocusMode(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isFocusMode]);
+  }, [isFocusMode, referenceOpen]);
 
   const getRelatedNotesFor = useCallback(
     (project: Project, noteId: string): Note[] => {
@@ -699,6 +847,13 @@ export default function App() {
               handleUpdateSettings({ spellCheck: !settings.spellCheck })
             }
             onExportWord={handleExportWord}
+            onOpenDictionary={() => {
+              if (pendingLookupTerm) {
+                runReferenceLookup(pendingLookupTerm);
+              } else {
+                setReferenceOpen(true);
+              }
+            }}
             onOpenMap={() => setView('map')}
           />
         )}
@@ -851,6 +1006,31 @@ export default function App() {
         categories={categories}
         settings={settings}
         onSave={handleCaptureIdea}
+      />
+
+      {/* Bottom Dictionary & Bibliographic References Drawer (select any word/phrase + tap Información) */}
+      <ReferenceDrawer
+        isOpen={referenceOpen}
+        isFocusMode={isFocusMode}
+        pendingTerm={pendingLookupTerm}
+        bundle={lookupBundle}
+        onActivatePending={() => {
+          if (pendingLookupTerm) runReferenceLookup(pendingLookupTerm);
+        }}
+        onDismissPending={() => setPendingLookupTerm(null)}
+        onSearchTerm={runReferenceLookup}
+        onClose={() => {
+          lookupAbortRef.current?.abort();
+          setReferenceOpen(false);
+        }}
+        onCopyText={async (text, label) => {
+          try {
+            await navigator.clipboard.writeText(text);
+            showToast(label);
+          } catch {
+            showToast('No se pudo copiar al portapapeles.');
+          }
+        }}
       />
 
       {/* Explicit confirmation dialog */}

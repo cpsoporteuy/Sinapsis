@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   ChevronLeft,
   FileDown,
   Heading2,
@@ -34,6 +35,7 @@ interface WriterViewProps {
   onToggleFocus: () => void;
   onToggleSpellCheck: () => void;
   onExportWord: (note: Note) => void;
+  onOpenDictionary: () => void;
   onOpenMap: () => void;
 }
 
@@ -68,6 +70,7 @@ export const WriterView: React.FC<WriterViewProps> = ({
   onToggleFocus,
   onToggleSpellCheck,
   onExportWord,
+  onOpenDictionary,
   onOpenMap,
 }) => {
   const [search, setSearch] = useState('');
@@ -505,6 +508,18 @@ export const WriterView: React.FC<WriterViewProps> = ({
                         </button>
 
                         <div className="my-1 border-t border-[var(--line)]" />
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onOpenDictionary();
+                            setMenuOpen(false);
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
+                        >
+                          <BookOpen className="h-4 w-4 text-[var(--accent)]" />
+                          <span>Diccionario y referencias</span>
+                        </button>
 
                         <button
                           type="button"

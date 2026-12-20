@@ -129,7 +129,7 @@ export const QuickIdeasView: React.FC<QuickIdeasViewProps> = ({
             <button
               type="submit"
               disabled={!title.trim() && !content.trim()}
-              className="flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors whitespace-nowrap"
+              className="ml-auto flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-45 transition-colors whitespace-nowrap"
             >
               <Plus className="h-4 w-4" />
               <span>Guardar idea</span>
